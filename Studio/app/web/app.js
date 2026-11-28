@@ -167,6 +167,12 @@ function renderWorkspace() {
   const activeAcc = getActiveAccountObj();
   $('activeAccountSummary').textContent = activeAcc ? activeAcc.name : '--';
   $('navLibCount').textContent = String(state.library.length || ws.video_count || 0);
+  const outPath = cfg.output_dir || ws.output_dir || '';
+  if ($('libraryOutputPath')) {
+    $('libraryOutputPath').textContent = outPath
+      ? `Thư mục xuất mặc định: ${outPath}`
+      : '';
+  }
 }
 
 /* -------------------------------------------------------------------------
@@ -214,6 +220,10 @@ async function saveQuickConfig(partial, silent = true) {
     const res = await apiPost('/api/config', partial);
     state.config = res.config;
     state.workspace = res.workspace;
+    if (Array.isArray(res.library)) {
+      state.library = res.library;
+      renderLibrary();
+    }
     renderModeControls();
     renderWorkspace();
     if (!silent) showToast('Đã lưu thiết lập', 'ok');
@@ -361,6 +371,7 @@ function getReadyBackupCount() {
   return list.filter((a) => {
     if (a.id === activeId || a.enabled === false || a.status !== 'ready') return false;
     if (a.auth_type === 'oauth') return a.id === lastOauth;
+    if (a.auth_type === 'adc') return Boolean(a.adc_credentials_path || a.adc_quota_project);
     return Boolean(a.has_api_key);
   }).length;
 }
@@ -381,7 +392,12 @@ function renderStudioAccountStrip() {
 
   const optsHtml = list
     .map((acc) => {
-      const kind = acc.auth_type === 'gemini_api' ? 'API Key' : 'OAuth';
+      const kind =
+        acc.auth_type === 'gemini_api'
+          ? 'API Key · 1-Click'
+          : acc.auth_type === 'adc'
+          ? 'Cloud ADC · 1-Click'
+          : 'OAuth';
       const st =
         acc.enabled === false
           ? ' · Tắt'
@@ -452,17 +468,23 @@ function renderAccountFormModelOptions(selectedModel = '') {
 }
 
 function setAccountFormAuthType(authType) {
-  state.accountFormAuthType = authType === 'gemini_api' ? 'gemini_api' : 'oauth';
-  $('tabAccOauth').classList.toggle('active', state.accountFormAuthType === 'oauth');
-  $('tabAccApiKey').classList.toggle('active', state.accountFormAuthType === 'gemini_api');
-  $('accOauthOptions').classList.toggle('hidden', state.accountFormAuthType !== 'oauth');
-  $('accApiKeyOptions').classList.toggle('hidden', state.accountFormAuthType !== 'gemini_api');
+  const t = authType === 'gemini_api' || authType === 'adc' ? authType : 'oauth';
+  state.accountFormAuthType = t;
+  $('tabAccOauth').classList.toggle('active', t === 'oauth');
+  $('tabAccApiKey').classList.toggle('active', t === 'gemini_api');
+  if ($('tabAccAdc')) $('tabAccAdc').classList.toggle('active', t === 'adc');
+  $('accOauthOptions').classList.toggle('hidden', t !== 'oauth');
+  $('accApiKeyOptions').classList.toggle('hidden', t !== 'gemini_api');
+  if ($('accAdcOptions')) $('accAdcOptions').classList.toggle('hidden', t !== 'adc');
+  if (!state.editingAccountId && $('selectAccTier')) {
+    $('selectAccTier').value = t === 'adc' ? 'payg' : t === 'gemini_api' ? 'free' : 'pro';
+  }
 }
 
 function resetAccountForm() {
   state.editingAccountId = null;
   $('accountFormTitle').textContent = 'Thêm tài khoản Antigravity mới';
-  $('accountFormSub').textContent = 'Khuyên dùng Gemini API Key để chuyển đổi tức thì';
+  $('accountFormSub').textContent = 'Gemini API Key hoặc Cloud ADC chuyển đổi tức thì 1-Click';
   $('btnCancelEditAccount').classList.add('hidden');
   $('btnSaveAccount').textContent = 'Thêm tài khoản';
   $('accountTypeTabs').classList.remove('disabled-block');
@@ -473,6 +495,9 @@ function resetAccountForm() {
   $('inputAccEmailHint').value = '';
   $('inputAccNote').value = '';
   $('inputAccApiKey').value = '';
+  if ($('inputAccAdcPath')) $('inputAccAdcPath').value = '';
+  if ($('inputAccAdcProject')) $('inputAccAdcProject').value = '';
+  if ($('inputAccAdcLocation')) $('inputAccAdcLocation').value = 'global';
   $('chkAccUseG1Credits').checked = false;
   $('chkAccUseForTts').checked = true;
   $('chkAccLaunchLogin').checked = true;
@@ -486,7 +511,11 @@ function startEditAccount(acc) {
   state.editingAccountId = acc.id;
   $('accountFormTitle').textContent = `Sửa: ${acc.name}`;
   $('accountFormSub').textContent =
-    acc.auth_type === 'gemini_api' ? 'Tài khoản Gemini API Key' : 'Tài khoản Google OAuth (agy.exe)';
+    acc.auth_type === 'gemini_api'
+      ? 'Tài khoản Gemini API Key (1-Click)'
+      : acc.auth_type === 'adc'
+      ? 'Tài khoản Google Cloud ADC (1-Click)'
+      : 'Tài khoản Google OAuth (agy.exe)';
   $('btnCancelEditAccount').classList.remove('hidden');
   $('btnSaveAccount').textContent = 'Lưu thay đổi';
   $('accountTypeTabs').classList.add('disabled-block');
@@ -498,6 +527,10 @@ function startEditAccount(acc) {
   $('inputAccEmailHint').value = acc.email_hint || '';
   $('inputAccNote').value = acc.note || '';
   $('inputAccApiKey').value = '';
+  if ($('selectAccTier')) $('selectAccTier').value = acc.tier || 'free';
+  if ($('inputAccAdcPath')) $('inputAccAdcPath').value = acc.adc_credentials_path || '';
+  if ($('inputAccAdcProject')) $('inputAccAdcProject').value = acc.adc_quota_project || '';
+  if ($('inputAccAdcLocation')) $('inputAccAdcLocation').value = acc.adc_location || 'global';
   $('chkAccUseG1Credits').checked = Boolean(acc.use_g1_credits);
   $('chkAccUseForTts').checked = Boolean(acc.use_for_tts);
   renderAccountFormModelOptions(acc.preferred_model || '');
@@ -515,12 +548,22 @@ function renderAccountsList() {
   $('accStatReady').textContent = String(
     summary.ready ?? list.filter((a) => a.enabled !== false && a.status === 'ready').length
   );
-  $('accStatDisabled').textContent = String(list.filter((a) => a.enabled === false).length);
+  if ($('accStatInstant')) {
+    $('accStatInstant').textContent = String(
+      summary.instant_switch_count ?? list.filter((a) => a.enabled !== false && a.instant_switch).length
+    );
+  }
   $('accStatQuota').textContent = String(
     summary.quota_exhausted ?? list.filter((a) => a.status === 'quota_exhausted').length
   );
   if ($('chkAutoFailover')) {
     $('chkAutoFailover').checked = state.accounts?.auto_failover_accounts !== false;
+  }
+  if ($('selectRotationStrategy')) {
+    $('selectRotationStrategy').value = state.accounts?.rotation_strategy || 'priority';
+  }
+  if ($('inputQuotaCooldownMin') && document.activeElement !== $('inputQuotaCooldownMin')) {
+    $('inputQuotaCooldownMin').value = String(state.accounts?.quota_cooldown_minutes || 30);
   }
 
   const q = (state.accountSearch || '').trim().toLowerCase();
@@ -530,10 +573,11 @@ function renderAccountsList() {
     .filter(({ acc }) => {
       if (filt === 'ready' && (acc.enabled === false || acc.status !== 'ready')) return false;
       if (filt === 'gemini_api' && acc.auth_type !== 'gemini_api') return false;
+      if (filt === 'adc' && acc.auth_type !== 'adc') return false;
       if (filt === 'oauth' && acc.auth_type !== 'oauth') return false;
       if (filt === 'quota_exhausted' && acc.status !== 'quota_exhausted') return false;
       if (q) {
-        const hay = `${acc.name} ${acc.email_hint} ${acc.note} ${acc.preferred_model}`.toLowerCase();
+        const hay = `${acc.name} ${acc.email_hint} ${acc.note} ${acc.preferred_model} ${acc.tier}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -551,12 +595,20 @@ function renderAccountsList() {
       const [stLabel, stCls] = getAccountStatusMeta(acc);
       const typePill =
         acc.auth_type === 'gemini_api'
-          ? '<span class="pill pill-info">API Key</span>'
+          ? '<span class="pill pill-info">API Key · 1-Click</span>'
+          : acc.auth_type === 'adc'
+          ? '<span class="pill pill-info">Cloud ADC · 1-Click</span>'
           : '<span class="pill pill-muted">OAuth</span>';
+      const tierMap = { ultra: 'ULTRA', pro: 'PRO', payg: 'CLOUD', free: 'FREE' };
+      const tierBadge = `<span class="pill pill-muted">${tierMap[acc.tier] || 'FREE'}</span>`;
       const activePill = isActive ? '<span class="pill pill-amber">Đang chọn</span>' : '';
+      const cdSec = Number(acc.cooldown_remaining_sec || 0);
+      const cdPill = cdSec > 0 ? `<span class="pill pill-amber">Hồi sau ${Math.ceil(cdSec / 60)}p</span>` : '';
+
       const metaParts = [];
       if (acc.email_hint) metaParts.push(acc.email_hint);
       if (acc.gemini_api_key_masked) metaParts.push(`Key: ${acc.gemini_api_key_masked}`);
+      if (acc.adc_quota_project) metaParts.push(`Project: ${acc.adc_quota_project}`);
       if (acc.preferred_model) metaParts.push(acc.preferred_model);
       if (acc.use_g1_credits) metaParts.push('AI Credits');
       if (acc.use_for_tts) metaParts.push('TTS');
@@ -572,7 +624,9 @@ function renderAccountsList() {
               <strong>${escapeHtml(acc.name)}</strong>
               ${activePill}
               ${typePill}
+              ${tierBadge}
               <span class="pill ${stCls}">${stLabel}</span>
+              ${cdPill}
             </div>
             <div class="account-meta">${escapeHtml(metaParts.join(' · ') || 'Cấu hình mặc định')}</div>
             <div class="account-stats-row">${escapeHtml(statsText)}</div>
@@ -786,7 +840,13 @@ function renderSettings() {
     $('textareaTestSample').value = state.catalog.default_voice_test_text || '';
   }
 
-  $('inputTargetDuration').value = String(cfg.target_duration_min || 15);
+  const durMode = (cfg.duration_mode || 'auto').toLowerCase() === 'fixed' ? 'fixed' : 'auto';
+  $('selectDurationMode').value = durMode;
+  $('inputMinDuration').value = String(cfg.min_duration_min || 10);
+  $('inputMaxDuration').value = String(Math.min(25, cfg.max_duration_min || 25));
+  $('inputTargetDuration').value = String(Math.min(25, cfg.target_duration_min || 15));
+  updateDurationModeUI();
+  $('inputOutputDir').value = cfg.output_dir || state.workspace?.output_dir || '';
   $('inputChunkWords').value = String(cfg.chunk_max_words || 720);
   $('inputChunkPause').value = String(cfg.chunk_pause_sec ?? 0.45);
   $('inputCooldown').value = String(cfg.cooldown_seconds || 90);
@@ -794,6 +854,10 @@ function renderSettings() {
   $('chkKeepAwakeSettings').checked = cfg.keep_awake !== false;
   $('chkMirrorVoice').checked = Boolean(cfg.mirror_voice_to_content_root);
   $('chkCleanSegments').checked = Boolean(cfg.clean_temp_segments);
+  $('chkAutoUploadDrive').checked = cfg.auto_upload_drive !== false;
+  $('inputDriveFolderName').value = cfg.drive_folder_name || 'Kila_Videos';
+  $('inputDriveFolderId').value = cfg.drive_folder_id || '';
+  $('selectDrivePublicRole').value = cfg.drive_public_role || 'writer';
   setSettingsDirty(false);
 }
 
@@ -801,6 +865,21 @@ function updateTtsModelNote() {
   const id = $('selectTtsModel').value;
   const found = (state.catalog.tts_models || []).find((m) => m.id === id);
   $('ttsModelNote').textContent = found ? found.note : '';
+}
+
+function updateDurationModeUI() {
+  const mode = $('selectDurationMode').value === 'fixed' ? 'fixed' : 'auto';
+  const hint = $('targetDurationHint');
+  const tgtInput = $('inputTargetDuration');
+  if (hint) {
+    hint.textContent =
+      mode === 'auto'
+        ? 'Ở chế độ Linh hoạt, AI tự chọn độ dài hay nhất trong khung Min–Max (tối đa 25p).'
+        : 'Video sẽ bám sát số phút mục tiêu này (khóa trần cứng ≤ 25 phút).';
+  }
+  if (tgtInput) {
+    tgtInput.style.opacity = mode === 'auto' ? '0.78' : '1';
+  }
 }
 
 function updateStyleCounter() {
@@ -856,6 +935,10 @@ function renderVoiceGrid() {
 
 function collectSettingsForm() {
   const typedVoice = ($('inputDirectVoiceName').value || '').trim();
+  const durMode = $('selectDurationMode').value === 'fixed' ? 'fixed' : 'auto';
+  const maxDur = Math.min(25, Math.max(10, parseInt($('inputMaxDuration').value || '25', 10) || 25));
+  const minDur = Math.min(maxDur, Math.max(5, parseInt($('inputMinDuration').value || '10', 10) || 10));
+  const tgtDur = Math.min(maxDur, Math.max(minDur, parseInt($('inputTargetDuration').value || '15', 10) || 15));
   return {
     api_key: $('inputApiKey').value.trim(),
     tts_model: $('selectTtsModel').value,
@@ -866,7 +949,11 @@ function collectSettingsForm() {
     voice_name: typedVoice || state.config.voice_name || 'Enzo',
     custom_voice_id: $('inputCustomVoiceId').value.trim(),
     style_instruction: $('textareaStyle').value.trim(),
-    target_duration_min: Math.max(3, parseInt($('inputTargetDuration').value || '15', 10)),
+    output_dir: $('inputOutputDir').value.trim(),
+    duration_mode: durMode,
+    min_duration_min: minDur,
+    max_duration_min: maxDur,
+    target_duration_min: tgtDur,
     chunk_max_words: Math.max(250, parseInt($('inputChunkWords').value || '720', 10)),
     chunk_pause_sec: Math.max(0, parseFloat($('inputChunkPause').value || '0.45')),
     cooldown_seconds: Math.max(5, parseInt($('inputCooldown').value || '90', 10)),
@@ -874,6 +961,10 @@ function collectSettingsForm() {
     keep_awake: $('chkKeepAwakeSettings').checked,
     mirror_voice_to_content_root: $('chkMirrorVoice').checked,
     clean_temp_segments: $('chkCleanSegments').checked,
+    auto_upload_drive: $('chkAutoUploadDrive').checked,
+    drive_folder_name: ($('inputDriveFolderName').value || 'Kila_Videos').trim(),
+    drive_folder_id: ($('inputDriveFolderId').value || '').trim(),
+    drive_public_role: $('selectDrivePublicRole').value || 'writer',
   };
 }
 
@@ -1017,9 +1108,10 @@ async function refreshLibrary() {
 
 function renderLibrary() {
   const items = state.library || [];
+  const outDir = state.config?.output_dir || state.workspace?.output_dir || 'Documents/Kila_Video';
   if (!items.length) {
     $('libraryGrid').innerHTML =
-      '<div class="empty-state">Chưa tìm thấy tập phim nào trong thư mục videos/.</div>';
+      `<div class="empty-state">Chưa tìm thấy tập phim nào trong ${escapeHtml(outDir)} hoặc videos/ cũ.</div>`;
     return;
   }
 
@@ -1283,7 +1375,33 @@ function wireEvents() {
     apiPost('/api/open-folder', { path: state.config.content_dir });
   });
   $('btnOpenVideosRoot').addEventListener('click', () => {
-    apiPost('/api/open-folder', { path: `${state.config.content_dir}\\videos` });
+    const outDir = state.config.output_dir || state.workspace?.output_dir || `${state.config.content_dir}\\videos`;
+    apiPost('/api/open-folder', { path: outDir });
+  });
+  $('btnPickOutputDir').addEventListener('click', async () => {
+    $('btnPickOutputDir').disabled = true;
+    $('btnPickOutputDir').textContent = 'Đang mở...';
+    try {
+      const res = await apiPost('/api/pick-output-folder');
+      if (res.ok) {
+        state.config = res.config;
+        state.workspace = res.workspace;
+        state.library = res.library || [];
+        renderWorkspace();
+        renderSettings();
+        renderLibrary();
+        showToast(`Đã chọn thư mục xuất video: ${res.output_dir}`, 'ok');
+      }
+    } catch (err) {
+      showToast(err.message, 'err');
+    } finally {
+      $('btnPickOutputDir').disabled = false;
+      $('btnPickOutputDir').textContent = 'Chọn thư mục';
+    }
+  });
+  $('btnOpenOutputDir').addEventListener('click', () => {
+    const outDir = $('inputOutputDir').value.trim() || state.config.output_dir || state.workspace?.output_dir || '';
+    if (outDir) apiPost('/api/open-folder', { path: outDir });
   });
   $('btnOpenCurrentEp').addEventListener('click', () => {
     if (state.pipeline.current_folder) {
@@ -1542,6 +1660,85 @@ function wireEvents() {
   });
   $('tabAccOauth').addEventListener('click', () => setAccountFormAuthType('oauth'));
   $('tabAccApiKey').addEventListener('click', () => setAccountFormAuthType('gemini_api'));
+  if ($('tabAccAdc')) $('tabAccAdc').addEventListener('click', () => setAccountFormAuthType('adc'));
+
+  if ($('selectRotationStrategy')) {
+    $('selectRotationStrategy').addEventListener('change', async () => {
+      try {
+        const res = await apiPost('/api/accounts/settings', {
+          rotation_strategy: $('selectRotationStrategy').value,
+        });
+        state.accounts = res.accounts;
+        showToast('Đã cập nhật chiến lược xoay vòng tài khoản.', 'ok');
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+  }
+  if ($('inputQuotaCooldownMin')) {
+    $('inputQuotaCooldownMin').addEventListener('change', async () => {
+      try {
+        const res = await apiPost('/api/accounts/settings', {
+          quota_cooldown_minutes: parseInt($('inputQuotaCooldownMin').value || '30', 10),
+        });
+        state.accounts = res.accounts;
+        showToast('Đã lưu thời gian tự phục hồi quota.', 'ok');
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+  }
+  if ($('btnPickBestAccount')) {
+    $('btnPickBestAccount').addEventListener('click', async () => {
+      try {
+        const res = await apiPost('/api/accounts/pick-best', {});
+        state.accounts = res.accounts;
+        renderStudioAccountStrip();
+        renderAccountsList();
+        renderWorkspace();
+        showToast(res.message, 'ok');
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+  }
+  if ($('btnExportAccounts')) {
+    $('btnExportAccounts').addEventListener('click', async () => {
+      try {
+        const payload = await apiGet('/api/accounts/export');
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kila_accounts_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Đã xuất hồ sơ tài khoản ra file JSON.', 'ok');
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    });
+  }
+  if ($('btnImportAccounts') && $('inputImportAccountsFile')) {
+    $('btnImportAccounts').addEventListener('click', () => $('inputImportAccountsFile').click());
+    $('inputImportAccountsFile').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const res = await apiPost('/api/accounts/import', parsed);
+        state.accounts = res.accounts;
+        renderStudioAccountStrip();
+        renderAccountsList();
+        renderWorkspace();
+        showToast(res.message, 'ok');
+      } catch (err) {
+        showToast(err.message || 'Không đọc được file JSON.', 'err');
+      }
+    });
+  }
   $('btnToggleAccKey').addEventListener('click', () => {
     const inp = $('inputAccApiKey');
     const hidden = inp.type === 'password';
@@ -1555,12 +1752,16 @@ function wireEvents() {
     const payload = {
       name,
       auth_type: state.accountFormAuthType,
+      tier: $('selectAccTier')?.value || 'free',
       email_hint: $('inputAccEmailHint').value.trim(),
       preferred_model: $('selectAccModel').value,
       note: $('inputAccNote').value.trim(),
       use_g1_credits: $('chkAccUseG1Credits').checked,
       use_for_tts: $('chkAccUseForTts').checked,
       gemini_api_key: $('inputAccApiKey').value.trim(),
+      adc_credentials_path: $('inputAccAdcPath')?.value.trim() || '',
+      adc_quota_project: $('inputAccAdcProject')?.value.trim() || '',
+      adc_location: $('inputAccAdcLocation')?.value.trim() || 'global',
     };
     try {
       if (state.editingAccountId) {
@@ -1572,10 +1773,13 @@ function wireEvents() {
         if (payload.auth_type === 'gemini_api' && !payload.gemini_api_key) {
           return showToast('Vui lòng nhập Gemini API Key.', 'warn');
         }
+        if (payload.auth_type === 'adc' && !payload.adc_credentials_path && !payload.adc_quota_project) {
+          return showToast('Vui lòng nhập file Credentials JSON hoặc Project ID cho Cloud ADC.', 'warn');
+        }
         const launchLogin = payload.auth_type === 'oauth' && $('chkAccLaunchLogin').checked;
         const res = await apiPost('/api/accounts/add', {
           ...payload,
-          select_now: launchLogin || payload.auth_type === 'gemini_api',
+          select_now: launchLogin || payload.auth_type === 'gemini_api' || payload.auth_type === 'adc',
           launch_login: launchLogin,
         });
         state.accounts = res.accounts;
@@ -1626,6 +1830,7 @@ function wireEvents() {
   });
 
   $('selectTtsModel').addEventListener('change', updateTtsModelNote);
+  $('selectDurationMode').addEventListener('change', updateDurationModeUI);
   $('textareaStyle').addEventListener('input', updateStyleCounter);
   $('btnResetStyle').addEventListener('click', () => {
     $('textareaStyle').value = state.catalog.default_style_instruction || '';

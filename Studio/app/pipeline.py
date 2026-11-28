@@ -15,6 +15,7 @@ from .agy_runner import (
     build_stage2_script_prompt,
     build_stage4_video_prompt,
     build_stage5_thumbnail_prompt,
+    build_stage7_drive_upload_prompt,
     is_quota_error_text,
 )
 from .config_store import (
@@ -34,6 +35,7 @@ from .config_store import (
     record_produced_topic,
     recover_stale_running_queue_items,
     resolve_agy_exe,
+    resolve_output_dir,
     safe_file_prefix,
     safe_folder_name,
     set_keep_awake,
@@ -306,6 +308,7 @@ class PipelineController:
         idle_timeout_sec: int = 1200,
         max_transient_retries: int = 2,
         artifact_ok_fn: Optional[Callable[[], bool]] = None,
+        extra_dirs: Optional[List[str]] = None,
     ) -> Tuple[int, str]:
         exhausted_ids: set = set()
         transient_attempt = 0
@@ -337,6 +340,7 @@ class PipelineController:
                     timeout_sec=timeout_sec,
                     idle_timeout_sec=idle_timeout_sec,
                     account=acc,
+                    extra_dirs=extra_dirs,
                 )
                 if ret == 0:
                     return ret, out
@@ -484,6 +488,17 @@ class PipelineController:
             ep_state["thumbnail"] = thumb_found
             completed.append("thumbnail")
 
+        drive_res_path = os.path.join(ep_dir, "drive_upload_result.json")
+        if "drive_upload" not in completed and os.path.exists(drive_res_path):
+            try:
+                with open(drive_res_path, "r", encoding="utf-8") as f:
+                    dres = json.load(f)
+                if isinstance(dres, dict) and dres.get("ok"):
+                    ep_state["drive_url"] = dres.get("episode_folder_url") or dres.get("root_folder_url") or ""
+                    completed.append("drive_upload")
+            except Exception:
+                pass
+
     def _run_loop(self, resume_folder: Optional[str]) -> None:
         cfg = load_config()
         if cfg.get("keep_awake", True):
@@ -506,7 +521,7 @@ class PipelineController:
                 self._active_mode = mode
 
                 # Disk space safety guard
-                free_gb = get_disk_free_gb(cfg["content_dir"])
+                free_gb = get_disk_free_gb(resolve_output_dir(cfg) or cfg["content_dir"])
                 min_gb = float(cfg.get("min_free_gb") or 10.0)
                 if free_gb < min_gb:
                     msg = f"Ổ cứng chỉ còn {free_gb:.1f} GB (dưới ngưỡng an toàn {min_gb:.1f} GB) — tự động dừng để bảo vệ máy!"
@@ -601,9 +616,14 @@ class PipelineController:
         resume_folder: Optional[str] = None,
     ) -> bool:
         content_dir = cfg["content_dir"]
-        videos_root = os.path.join(content_dir, "videos")
+        videos_root = resolve_output_dir(cfg)
         os.makedirs(videos_root, exist_ok=True)
-        target_min = int(cfg.get("target_duration_min") or 15)
+        duration_mode = str(cfg.get("duration_mode") or "auto").strip().lower()
+        if duration_mode not in ("auto", "fixed"):
+            duration_mode = "auto"
+        max_dur = min(25, max(5, int(cfg.get("max_duration_min") or 25)))
+        min_dur = min(max_dur, max(5, int(cfg.get("min_duration_min") or 10)))
+        target_min = min(max_dur, max(min_dur, int(cfg.get("target_duration_min") or 15)))
 
         self._reset_stages()
         ep_dir = ""
@@ -671,7 +691,7 @@ class PipelineController:
             if "idea" not in ep_state.get("completed_stages", []):
                 self._wait_if_paused()
                 self._set_stage("idea", "running")
-                already = get_all_produced_topics(content_dir)
+                already = get_all_produced_topics(content_dir, videos_root)
                 handoff_brief = os.path.join(RUNS_DIR, f"latest_brief_{int(time.time())}.json")
                 prompt1 = build_stage1_idea_prompt(
                     content_dir=content_dir,
@@ -681,8 +701,12 @@ class PipelineController:
                     chosen_note=queue_item.get("note", "") if queue_item else "",
                     niche_hint=str(cfg.get("mode2_niche_hint") or ""),
                     target_duration_min=target_min,
+                    duration_mode=duration_mode,
+                    min_duration_min=min_dur,
+                    max_duration_min=max_dur,
                     ep_dir_override=ep_dir or None,
                     brief_output_path=handoff_brief,
+                    output_dir=videos_root,
                 )
 
                 def _stage1_ok() -> bool:
@@ -707,6 +731,7 @@ class PipelineController:
                     timeout_sec=1800,
                     idle_timeout_sec=900,
                     artifact_ok_fn=_stage1_ok,
+                    extra_dirs=[videos_root],
                 )
                 if ret != 0:
                     raise RuntimeError(f"Bước 1 (Tìm chủ đề & Dàn ý) thất bại (mã {ret}).")
@@ -778,10 +803,24 @@ class PipelineController:
             # Normalize metadata
             topic_title = brief.get("title_vi") or brief.get("topic_short") or os.path.basename(ep_dir)
             file_prefix = brief.get("file_prefix") or safe_file_prefix(topic_title)
+            stage_extra_dirs = list(dict.fromkeys([d for d in (videos_root, os.path.dirname(ep_dir)) if d]))
 
             # ---------------------------------------------------------------
             # STAGE 2: Script & Storyboard for Google AI Studio
             # ---------------------------------------------------------------
+            effective_target_min = target_min
+            if duration_mode == "auto" and brief.get("target_duration_min") is not None:
+                try:
+                    brief_min = int(round(float(brief["target_duration_min"])))
+                    effective_target_min = min(max_dur, max(min_dur, brief_min))
+                except Exception:
+                    effective_target_min = target_min
+            if duration_mode == "auto":
+                self.log(
+                    "info",
+                    f"Thời lượng linh hoạt chốt theo nội dung: ~{effective_target_min} phút "
+                    f"(khung {min_dur}–{max_dur} phút, trần cứng ≤ 25 phút).",
+                )
             script_path = os.path.join(ep_dir, "01_voiceover_google_ai_studio.txt")
             if "script" not in ep_state.get("completed_stages", []) or not os.path.exists(script_path):
                 self._wait_if_paused()
@@ -790,7 +829,10 @@ class PipelineController:
                     content_dir=content_dir,
                     ep_dir=ep_dir,
                     style_instruction=str(cfg.get("style_instruction") or ""),
-                    target_duration_min=target_min,
+                    target_duration_min=effective_target_min,
+                    duration_mode=duration_mode,
+                    min_duration_min=min_dur,
+                    max_duration_min=max_dur,
                 )
 
                 def _stage2_ok() -> bool:
@@ -810,6 +852,7 @@ class PipelineController:
                     timeout_sec=2400,
                     idle_timeout_sec=1200,
                     artifact_ok_fn=_stage2_ok,
+                    extra_dirs=stage_extra_dirs,
                 )
                 if ret != 0 or not os.path.exists(script_path):
                     raise RuntimeError("Bước 2 không tạo được file 01_voiceover_google_ai_studio.txt.")
@@ -927,9 +970,10 @@ class PipelineController:
                     stage_label="Bước 4/6 · Dựng Video 1080p",
                     prompt=prompt4,
                     content_dir=content_dir,
-                    timeout_sec=14400,  # up to 4 hours for full 15-min 1080p render + audits
+                    timeout_sec=18000,  # up to 5 hours for up to 25-min 1080p render + audits
                     idle_timeout_sec=2400,
                     artifact_ok_fn=lambda: self._find_mp4(ep_dir, expected_mp4) is not None,
+                    extra_dirs=stage_extra_dirs,
                 )
                 mp4_found = self._find_mp4(ep_dir, expected_mp4)
                 if ret != 0 or not mp4_found:
@@ -961,6 +1005,7 @@ class PipelineController:
                     timeout_sec=1800,
                     idle_timeout_sec=900,
                     artifact_ok_fn=lambda: self._find_thumb(ep_dir) is not None,
+                    extra_dirs=stage_extra_dirs,
                 )
                 thumb_found = self._find_thumb(ep_dir)
                 if ret != 0 or not thumb_found:
@@ -1003,9 +1048,57 @@ class PipelineController:
 
             if "package" not in ep_state["completed_stages"]:
                 ep_state["completed_stages"].append("package")
-            ep_state["status"] = "completed"
             self._save_episode_state(ep_dir, ep_state)
             self._set_stage("package", "done")
+
+            # ---------------------------------------------------------------
+            # STAGE 7: Auto Upload Deliverables to Google Drive
+            # ---------------------------------------------------------------
+            drive_res_path = os.path.join(ep_dir, "drive_upload_result.json")
+            if cfg_final.get("auto_upload_drive", True):
+                if "drive_upload" not in ep_state.get("completed_stages", []) or not os.path.exists(drive_res_path):
+                    self._wait_if_paused()
+                    self._set_stage("drive_upload", "running")
+                    prompt7 = build_stage7_drive_upload_prompt(
+                        content_dir=content_dir,
+                        ep_dir=ep_dir,
+                        file_prefix=file_prefix,
+                        drive_folder_name=str(cfg_final.get("drive_folder_name") or "Kila_Videos"),
+                        drive_folder_id=str(cfg_final.get("drive_folder_id") or ""),
+                        drive_public_role=str(cfg_final.get("drive_public_role") or "writer"),
+                    )
+                    ret, _ = self._run_agy_stage_with_quota_guard(
+                        stage_id="drive_upload",
+                        stage_label="Bước 7/7 · Upload Google Drive",
+                        prompt=prompt7,
+                        content_dir=content_dir,
+                        timeout_sec=1800,
+                        idle_timeout_sec=600,
+                        artifact_ok_fn=lambda: os.path.exists(drive_res_path),
+                        extra_dirs=stage_extra_dirs,
+                    )
+                    if ret != 0 or not os.path.exists(drive_res_path):
+                        raise RuntimeError("Bước 7 không upload hoàn tất lên Google Drive.")
+                    try:
+                        with open(drive_res_path, "r", encoding="utf-8") as f:
+                            dres = json.load(f)
+                        ep_url = (dres or {}).get("episode_folder_url") or (dres or {}).get("root_folder_url") or ""
+                    except Exception:
+                        ep_url = ""
+                    ep_state["drive_url"] = ep_url
+                    if "drive_upload" not in ep_state["completed_stages"]:
+                        ep_state["completed_stages"].append("drive_upload")
+                    self._save_episode_state(ep_dir, ep_state)
+                    self._set_stage("drive_upload", "done")
+                    self.log("ok", f"Đã upload thành phẩm lên Google Drive: {ep_url or cfg_final.get('drive_folder_name', 'Kila_Videos')}")
+                else:
+                    self._set_stage("drive_upload", "done")
+            else:
+                self._set_stage("drive_upload", "done")
+                self.log("info", "Tự động upload Google Drive đang tắt — bỏ qua Bước 7.")
+
+            ep_state["status"] = "completed"
+            self._save_episode_state(ep_dir, ep_state)
 
             with self._lock:
                 self._session_completed += 1

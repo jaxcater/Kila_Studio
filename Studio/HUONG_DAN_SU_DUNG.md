@@ -1,6 +1,6 @@
 # KÌ LẠ Studio — Hướng Dẫn Sử Dụng Nhanh
 
-Phần mềm tự động hóa toàn bộ quy trình sản xuất phim tài liệu hoạt hình 2D (~15 phút, 1080p 30fps) dựa trực tiếp trên thư mục `C:\Users\Jax\Downloads\Content` và bộ skill kênh **KÌ LẠ**.
+Phần mềm tự động hóa toàn bộ quy trình sản xuất phim tài liệu hoạt hình 2D (linh hoạt **10–25 phút** theo độ sâu nội dung, tối đa 25 phút, 1080p 30fps) dựa trực tiếp trên thư mục `C:\Users\Jax\Downloads\kila_studio\Content` và bộ skill kênh **KÌ LẠ**.
 
 ## 1. Cách mở phần mềm
 - **Cách 1 (Khuyên dùng khi muốn theo dõi trạng thái server):** Nháy đúp file `Mo_KiLa_Studio.bat`.
@@ -9,7 +9,7 @@ Phần mềm tự động hóa toàn bộ quy trình sản xuất phim tài li�
 Phần mềm sẽ tự mở cửa sổ ứng dụng riêng biệt (không thanh địa chỉ rườm rà) tại `http://127.0.0.1:8765`.
 
 ## 2. Thiết lập lần đầu (chỉ cần làm 1 lần)
-1. Kiểm tra mục **Thư mục nguồn** ở góc trên bên trái (mặc định đã trỏ sẵn tới `C:\Users\Jax\Downloads\Content`; bạn có thể bấm **Chọn thư mục** để đổi bất cứ lúc nào).
+1. Kiểm tra mục **Thư mục nguồn** ở góc trên bên trái (mặc định đã trỏ sẵn tới `C:\Users\Jax\Downloads\kila_studio\Content`; bạn có thể bấm **Đổi thư mục** để đổi bất cứ lúc nào). Mục **Thư mục xuất video** trong *Cấu hình → 3. Treo máy & Nâng cao* mặc định trỏ tới `C:\Users\Jax\Documents\Kila_Video`.
 2. Vào mục **Cấu hình AI & Giọng đọc**:
    - Dán **Gemini API Key** (lấy tại `aistudio.google.com`) → bấm **Kiểm tra kết nối**.
    - Chọn **Model TTS** (mặc định `gemini-3.8-flash-tts`) và **Model Antigravity** (mặc định `gemini-4-neon-xhigh`).
@@ -24,16 +24,16 @@ Phần mềm sẽ tự mở cửa sổ ứng dụng riêng biệt (không thanh 
   - Bấm **Bắt đầu chạy** → phần mềm tự làm lần lượt từng chủ đề trong danh sách.
 - **Chế độ 2 — Phần mềm tự tìm ngách & tự làm video**:
   - Chọn **Chế độ 2**, bật/tắt công tắc **Giới hạn số lượng video ở Chế độ 2** và chọn số lượng (`1`, `2`, `3`, `5`, `10` hoặc nhập tùy ý; tắt công tắc để chạy liên tục không giới hạn).
-  - Có thể nhập thêm *Gợi ý ngách ưu tiên* hoặc để trống để hệ thống tự săn đa trụ cột chuẩn KÌ LẠ (và tự động tránh trùng mọi thư mục đã có trong `videos/`).
+  - Có thể nhập thêm *Gợi ý ngách ưu tiên* hoặc để trống để hệ thống tự săn đa trụ cột chuẩn KÌ LẠ (và tự động tránh trùng mọi thư mục đã có trong `Documents\Kila_Video\` cũng như `Content\videos/`).
 
 ## 4. Dây chuyền 6 bước tự động & Checkpoint an toàn
 Mỗi video được chạy trong các phiên Antigravity sạch ngữ cảnh để đảm bảo chất lượng đồng đều và tự lưu checkpoint sau mỗi bước:
 1. **Chủ đề & Dàn ý** (`00_topic_brief.json`, `00_outline.md`)
 2. **Kịch bản AI Studio & Storyboard** (`01_voiceover_google_ai_studio.txt`, `03_storyboard_full_15min.md`)
-3. **Tạo Voice Gemini TTS**: tự cắt kịch bản ~15 phút thành 2–3 đoạn an toàn dưới giới hạn 10.9 phút/request, gọi API theo đúng Style Instruction & giọng đã chọn, nối FFmpeg thành file `*_Voice.wav` 48kHz.
+3. **Tạo Voice Gemini TTS**: tự cắt kịch bản 10–25 phút thành từng đoạn an toàn dưới giới hạn 10.9 phút/request, gọi API theo đúng Style Instruction & giọng đã chọn, nối FFmpeg thành file `*_Voice.wav` 48kHz.
 4. **Dựng & Render Video 2D 1080p 30fps**: tự khớp nhịp giọng, tìm & kiểm tra ảnh tư liệu thật 6-Gate, tạo SFX riêng + nhạc nền Pure Waves, gắn watermark KÌ LẠ, xuất `*_1080p.mp4`.
 5. **Thumbnail Gemini & Caption**: tạo ảnh 16:9 bằng Gemini Image Generation (không vẽ bằng code), tự kiểm tra dấu tiếng Việt, xuất `*_Thumbnail.png`, `*_Thumbnail_720p.jpg` và `*_Caption.md`.
-6. **Đóng gói & Ghi sổ cái**: gom trọn bộ vào thư mục `Content\videos\<tên-chủ-đề>\`, ghi sổ cái chống trùng, nghỉ giải nhiệt rồi tự động sang video tiếp theo.
+6. **Đóng gói & Ghi sổ cái**: gom trọn bộ vào thư mục `C:\Users\Jax\Documents\Kila_Video\<tên-chủ-đề>\`, ghi sổ cái chống trùng, nghỉ giải nhiệt rồi tự động sang video tiếp theo.
 
 > **Mẹo treo máy qua đêm:** Luôn giữ bật nút **Giữ máy không ngủ** trên thanh công cụ trên cùng và bấm **Dừng sau video này** nếu muốn kết thúc gọn gàng mà không làm dở tập đang render. Nếu một tập bị lỗi mạng giữa chừng, vào **Kho video đã xuất** và bấm **Chạy tiếp** để chạy tiếp từ đúng bước đang dở.
 

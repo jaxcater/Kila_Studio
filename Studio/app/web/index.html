@@ -51,7 +51,7 @@
           <span class="box-label">Thư mục nguồn</span>
           <button id="wsBadge" class="pill pill-muted pill-btn" type="button" title="Bấm để xem chi tiết kiểm tra môi trường">Đang kiểm tra</button>
         </div>
-        <div id="wsPathText" class="ws-path" title="">C:\Users\Jax\Downloads\Content</div>
+        <div id="wsPathText" class="ws-path" title="">C:\Users\Jax\Downloads\kila_studio\Content</div>
         <div class="ws-actions">
           <button id="btnPickFolder" class="btn btn-subtle btn-xs" type="button">Đổi thư mục</button>
           <button id="btnOpenWorkspace" class="btn btn-ghost btn-xs" type="button">Mở Explorer</button>
@@ -316,7 +316,7 @@
               <div class="panel-head">
                 <div>
                   <h2>Chọn giọng đọc cố định</h2>
-                  <div class="panel-sub">Khóa 1 giọng đồng nhất 100% cho toàn bộ video 15 phút.</div>
+                  <div class="panel-sub">Khóa 1 giọng đồng nhất 100% cho toàn bộ video (10–25 phút).</div>
                 </div>
                 <span id="selectedVoiceBadge" class="pill pill-amber">Enzo</span>
               </div>
@@ -383,11 +383,39 @@
         <!-- Settings Tab 3: Runtime & Advanced -->
         <div id="settingsTab-runtime" class="settings-tab-pane hidden">
           <section class="panel">
-            <h2>Tùy chọn treo máy & Chia đoạn audio</h2>
+            <h2>Thư mục xuất video & Tùy chọn treo máy</h2>
+            <div class="field">
+              <label for="inputOutputDir">Thư mục xuất video hoàn chỉnh (mặc định Documents\Kila_Video)</label>
+              <div class="api-row">
+                <input id="inputOutputDir" type="text" placeholder="C:\Users\Jax\Documents\Kila_Video" />
+                <button id="btnPickOutputDir" class="btn btn-subtle btn-sm" type="button">Chọn thư mục</button>
+                <button id="btnOpenOutputDir" class="btn btn-ghost btn-sm" type="button">Mở</button>
+              </div>
+              <small class="field-hint">Tất cả video 1080p, kịch bản, voice, thumbnail và caption mới sẽ lưu vào thư mục con tại đây.</small>
+            </div>
+            <hr class="divider" />
             <div class="form-grid three-col">
               <div class="field">
-                <label for="inputTargetDuration">Thời lượng mục tiêu (phút)</label>
-                <input id="inputTargetDuration" type="number" min="3" max="30" value="15" />
+                <label for="selectDurationMode">Chế độ thời lượng video</label>
+                <select id="selectDurationMode">
+                  <option value="auto">Linh hoạt theo nội dung (10–25 phút)</option>
+                  <option value="fixed">Cố định theo số phút mục tiêu (≤ 25p)</option>
+                </select>
+                <small class="field-hint">Tự co giãn theo độ sâu câu chuyện để không bị bôi loãng hay cắt cụt.</small>
+              </div>
+              <div class="field">
+                <label for="inputMinDuration">Thời lượng tối thiểu (phút)</label>
+                <input id="inputMinDuration" type="number" min="5" max="25" value="10" />
+              </div>
+              <div class="field">
+                <label for="inputMaxDuration">Trần tối đa (phút · ≤ 25)</label>
+                <input id="inputMaxDuration" type="number" min="10" max="25" value="25" />
+                <small class="field-hint">Khóa cứng tối đa 25 phút/video.</small>
+              </div>
+              <div class="field">
+                <label for="inputTargetDuration">Mục tiêu / Gợi ý (phút)</label>
+                <input id="inputTargetDuration" type="number" min="5" max="25" value="15" />
+                <small id="targetDurationHint" class="field-hint">Ở chế độ Linh hoạt, AI tự chọn độ dài hay nhất trong khung Min–Max (tối đa 25p).</small>
               </div>
               <div class="field">
                 <label for="inputChunkWords">Số từ tối đa mỗi đoạn TTS</label>
@@ -421,6 +449,29 @@
                 <input type="checkbox" id="chkCleanSegments" />
                 <span>Tự xóa file tạm build/segments sau khi render xong MP4</span>
               </label>
+              <label class="inline-check">
+                <input type="checkbox" id="chkAutoUploadDrive" checked />
+                <span>Tự động upload thành phẩm lên Google Drive (MP4, Thumbnail, Caption)</span>
+              </label>
+            </div>
+            <hr class="divider" />
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="inputDriveFolderName">Tên thư mục gốc trên Google Drive</label>
+                <input id="inputDriveFolderName" type="text" placeholder="Kila_Videos" />
+              </div>
+              <div class="field">
+                <label for="inputDriveFolderId">Folder ID Google Drive (để trống sẽ tự tìm theo tên)</label>
+                <input id="inputDriveFolderId" type="text" placeholder="1ifHUzVQ70XmSHmYYSfVrrjnr44kPeY_a" />
+              </div>
+              <div class="field">
+                <label for="selectDrivePublicRole">Quyền chia sẻ thư mục Drive</label>
+                <select id="selectDrivePublicRole">
+                  <option value="writer">Công khai · Tài khoản khác có thể quản lý/sửa (Khuyên dùng)</option>
+                  <option value="reader">Công khai · Chỉ xem &amp; tải về</option>
+                  <option value="private">Riêng tư · Chỉ tài khoản hiện tại</option>
+                </select>
+              </div>
             </div>
           </section>
         </div>
@@ -484,8 +535,12 @@
             <p>Sắp xếp ưu tiên, bật/tắt, nhập hàng loạt API Key và tự động chuyển dự phòng khi chạm giới hạn.</p>
           </div>
           <div class="panel-actions">
+            <button id="btnPickBestAccount" class="btn btn-primary btn-sm" type="button">Chọn acc khỏe nhất</button>
             <button id="btnVerifyAllAccounts" class="btn btn-amber btn-sm" type="button">Kiểm tra tất cả</button>
             <button id="btnResetAllQuota" class="btn btn-subtle btn-sm" type="button">Đặt lại hết quota</button>
+            <button id="btnExportAccounts" class="btn btn-ghost btn-sm" type="button">Xuất JSON</button>
+            <button id="btnImportAccounts" class="btn btn-ghost btn-sm" type="button">Nhập JSON</button>
+            <input id="inputImportAccountsFile" type="file" accept=".json" class="hidden" />
             <button id="btnRefreshAccounts" class="btn btn-ghost btn-sm" type="button">Làm mới</button>
           </div>
         </div>
@@ -494,8 +549,19 @@
           <div class="mini-stats">
             <span class="mini-stat">Tổng <strong id="accStatTotal">1</strong></span>
             <span class="mini-stat">Sẵn sàng <strong id="accStatReady">1</strong></span>
-            <span class="mini-stat">Đang tắt <strong id="accStatDisabled">0</strong></span>
+            <span class="mini-stat">Đổi 1-Click <strong id="accStatInstant">0</strong></span>
             <span class="mini-stat">Hết quota <strong id="accStatQuota">0</strong></span>
+          </div>
+          <div class="panel-actions">
+            <select id="selectRotationStrategy" title="Chiến lược xoay vòng tài khoản dự phòng">
+              <option value="priority">Xoay vòng: Theo thứ tự ưu tiên</option>
+              <option value="round_robin">Xoay vòng: Luân phiên đều</option>
+              <option value="least_used">Xoay vòng: Acc ít dùng / khỏe nhất</option>
+            </select>
+            <label class="inline-check" title="Thời gian tự phục hồi sau khi dính giới hạn quota">
+              <span>Hồi sau (phút):</span>
+              <input id="inputQuotaCooldownMin" type="number" min="5" max="1440" value="30" style="width:70px" />
+            </label>
           </div>
           <label class="switch-row">
             <input type="checkbox" id="chkAutoFailover" checked />
@@ -505,9 +571,10 @@
         </div>
 
         <details class="help-disclosure">
-          <summary>Hướng dẫn cơ chế đa tài khoản (Gemini API Key & Google OAuth)</summary>
+          <summary>Hướng dẫn cơ chế chuyển 1-Click không cần đăng nhập lại (API Key &amp; Cloud ADC vs Google OAuth)</summary>
           <div class="help-disclosure-body">
-            Với tài khoản <strong>Gemini API Key</strong> (<code>modelProvider: gemini</code>), toàn bộ key được lưu bền vững — chuyển qua lại hoặc bật app đều <strong>chạy ngay không cần đăng nhập lại</strong>. Với <strong>Google OAuth</strong> (<code>agy.exe</code>), máy giữ 1 phiên hiện hành; chỉ cần đăng nhập lại nếu bạn chuyển sang một tài khoản Google OAuth khác.
+            <strong>Chuyển 1-Click tức thì (không cần login lại CLI):</strong> Tài khoản <strong>Gemini API Key</strong> (<code>modelProvider: gemini</code>) và <strong>Google Cloud ADC</strong> (<code>AGY_ADC_AUTH</code>) cho phép bấm "Chọn chạy" là dùng ngay tài khoản đó, tự xoay vòng dự phòng và tự hồi phục sau thời gian cooldown.<br/>
+            <strong>Google OAuth (<code>agy.exe</code>):</strong> CLI chính thức của Antigravity giữ 1 phiên đăng nhập Google OAuth tại một thời điểm, nên khi chuyển sang một tài khoản Google OAuth khác cần bấm "Đăng nhập lại".
           </div>
         </details>
 
@@ -522,6 +589,7 @@
                 <button type="button" class="chip-btn chip-xs active" data-afilt="all">Tất cả</button>
                 <button type="button" class="chip-btn chip-xs" data-afilt="ready">Sẵn sàng</button>
                 <button type="button" class="chip-btn chip-xs" data-afilt="gemini_api">API Key</button>
+                <button type="button" class="chip-btn chip-xs" data-afilt="adc">Cloud ADC</button>
                 <button type="button" class="chip-btn chip-xs" data-afilt="oauth">OAuth</button>
                 <button type="button" class="chip-btn chip-xs" data-afilt="quota_exhausted">Hết quota</button>
               </div>
@@ -540,14 +608,15 @@
               <div class="panel-head">
                 <div>
                   <h2 id="accountFormTitle">Thêm tài khoản Antigravity mới</h2>
-                  <div id="accountFormSub" class="panel-sub">Khuyên dùng Gemini API Key để chuyển đổi tức thì</div>
+                  <div id="accountFormSub" class="panel-sub">Gemini API Key hoặc Cloud ADC chuyển đổi tức thì 1-Click</div>
                 </div>
                 <button id="btnCancelEditAccount" class="btn btn-ghost btn-xs hidden" type="button">Hủy sửa</button>
               </div>
 
               <div id="accountTypeTabs" class="segmented-tabs">
                 <button id="tabAccApiKey" type="button" class="seg-btn active" data-atype="gemini_api">Gemini API Key</button>
-                <button id="tabAccOauth" type="button" class="seg-btn" data-atype="oauth">Google OAuth (agy.exe)</button>
+                <button id="tabAccAdc" type="button" class="seg-btn" data-atype="adc">Cloud ADC</button>
+                <button id="tabAccOauth" type="button" class="seg-btn" data-atype="oauth">Google OAuth</button>
               </div>
 
               <div class="form-grid two-col">
@@ -561,9 +630,20 @@
                 </div>
               </div>
 
-              <div class="field">
-                <label for="selectAccModel">Model Antigravity ưu tiên</label>
-                <select id="selectAccModel"></select>
+              <div class="form-grid two-col">
+                <div class="field">
+                  <label for="selectAccModel">Model Antigravity ưu tiên</label>
+                  <select id="selectAccModel"></select>
+                </div>
+                <div class="field">
+                  <label for="selectAccTier">Hạng tài khoản / Gói</label>
+                  <select id="selectAccTier">
+                    <option value="free">Free</option>
+                    <option value="pro">Google AI Pro</option>
+                    <option value="ultra">Google AI Ultra</option>
+                    <option value="payg">Pay-as-you-go / Cloud</option>
+                  </select>
+                </div>
               </div>
 
               <div id="accOauthOptions" class="acc-subbox hidden">
@@ -575,6 +655,23 @@
                   <input type="checkbox" id="chkAccLaunchLogin" checked />
                   <span>Chọn làm tài khoản chạy & mở ngay <code>agy.exe</code> để đăng nhập mới</span>
                 </label>
+              </div>
+
+              <div id="accAdcOptions" class="acc-subbox hidden">
+                <div class="field">
+                  <label for="inputAccAdcPath">Đường dẫn file Credentials JSON (<code>GOOGLE_APPLICATION_CREDENTIALS</code>)</label>
+                  <input id="inputAccAdcPath" type="text" placeholder="VD: C:\Keys\gcp-project-adc.json" />
+                </div>
+                <div class="form-grid two-col">
+                  <div class="field">
+                    <label for="inputAccAdcProject">Project ID (<code>GOOGLE_CLOUD_QUOTA_PROJECT</code>)</label>
+                    <input id="inputAccAdcProject" type="text" placeholder="VD: my-kila-gcp-project" />
+                  </div>
+                  <div class="field">
+                    <label for="inputAccAdcLocation">Region (<code>GOOGLE_CLOUD_LOCATION</code>)</label>
+                    <input id="inputAccAdcLocation" type="text" placeholder="global" value="global" />
+                  </div>
+                </div>
               </div>
 
               <div id="accApiKeyOptions" class="acc-subbox">
@@ -625,11 +722,11 @@
         <div class="view-header">
           <div>
             <h1>Kho video đã xuất</h1>
-            <p>Trọn bộ kịch bản, voice, video 1080p, thumbnail và caption theo từng tập phim.</p>
+            <p>Trọn bộ kịch bản, voice, video 1080p, thumbnail và caption theo từng tập phim. <span id="libraryOutputPath" class="panel-sub"></span></p>
           </div>
           <div class="panel-actions">
             <button id="btnRefreshLibrary" class="btn btn-subtle btn-sm" type="button">Làm mới kho</button>
-            <button id="btnOpenVideosRoot" class="btn btn-amber btn-sm" type="button">Mở thư mục videos</button>
+            <button id="btnOpenVideosRoot" class="btn btn-amber btn-sm" type="button">Mở thư mục xuất video</button>
           </div>
         </div>
 

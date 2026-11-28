@@ -12,21 +12,25 @@ RUNS_DIR = os.path.join(DATA_DIR, "runs")
 PREVIEW_DIR = os.path.join(DATA_DIR, "previews")
 WEB_DIR = os.path.join(os.path.dirname(__file__), "web")
 
-DEFAULT_CONTENT_DIR = r"C:\Users\Jax\Downloads\Content"
+DEFAULT_CONTENT_DIR = os.path.abspath(os.path.join(BASE_DIR, "..", "Content"))
+DEFAULT_VIDEOS_DIR = os.path.join(os.path.expanduser("~"), "Documents", "Kila_Video")
 DEFAULT_AGY_EXE = r"C:\Users\Jax\.gemini\bin\agy.exe"
 DEFAULT_OAUTH_ACCOUNT_ID = "acc_default_oauth"
 
+DEFAULT_MIN_DURATION_MIN = 10
+DEFAULT_MAX_DURATION_MIN = 25
+HARD_MAX_DURATION_MIN = 25
+
 DEFAULT_STYLE_INSTRUCTION = (
-    "Giọng nam trẻ trung, khoảng 19-25 tuổi, chất giọng trung trầm, ấm, sáng nhẹ, "
-    "tự nhiên và cuốn hút. Mang phong cách người dẫn chuyện YouTube chuyên khám phá "
-    "bí ẩn, sự kiện lịch sử và những hiện tượng kỳ lạ. Tốc độ đọc vừa phải, khoảng "
-    "0.95–1.0x, không quá nhanh cũng không lê thê. Ngữ điệu linh hoạt, có nhấn nhá "
-    "tự nhiên ở những thông tin quan trọng, đôi lúc hạ giọng để tạo cảm giác bí ẩn "
-    "và tò mò. Phát âm tiếng Việt rõ ràng, mạch lạc, ngắt nghỉ ngắn và hợp lý. "
-    "Giọng kể gần gũi, thông minh, tự tin, như một người trẻ am hiểu lịch sử đang "
-    "chia sẻ những câu chuyện thú vị với khán giả. Duy trì sự hồi hộp nhẹ nhàng, "
-    "không quá kịch tính, không quá trầm, không khàn nặng, không mang phong cách "
-    "phát thanh viên lớn tuổi và không đọc đều đều như robot."
+    "Giọng nam trẻ trung, khoảng 19-25 tuổi, chất giọng trung trầm, ấm, sáng nét, "
+    "giàu năng lượng kể chuyện và lôi cuốn. Mang phong cách người dẫn chuyện YouTube "
+    "khám phá bí ẩn, tâm lý và khoa học với nhịp dẫn dắt sắc bén, không để người nghe "
+    "buồn ngủ. Tốc độ đọc nhanh vừa phải và linh hoạt khoảng 1.02–1.08x: đi nhanh gọn, "
+    "dứt khoát qua các chuỗi sự kiện hoặc câu ngắn dồn dập, và chủ động hãm nhịp nhấn "
+    "từng chữ ở những câu chốt bất ngờ hoặc câu hỏi lật ngược. Phát âm tiếng Việt rõ "
+    "ràng, ngắt nghỉ ngắn gọn dứt khoát (tránh kéo dài hơi nghỉ lê thê), ngữ điệu có "
+    "lên xuống rõ rệt giữa tò mò, nghi vấn và bùng nổ nhận thức — tuyệt đối không đọc "
+    "đều đều ngang ngang như phát thanh viên cũ hay robot."
 )
 
 DEFAULT_VOICE_TEST_TEXT = (
@@ -118,10 +122,12 @@ PIPELINE_STAGES = [
     {"id": "video", "index": 4, "name": "Dựng & Render Video 2D 1080p", "short": "Video 2D"},
     {"id": "thumbnail", "index": 5, "name": "Tạo Thumbnail Gemini & Caption", "short": "Thumbnail"},
     {"id": "package", "index": 6, "name": "Đóng gói thư mục & Ghi sổ cái", "short": "Đóng gói"},
+    {"id": "drive_upload", "index": 7, "name": "Upload thành phẩm lên Google Drive", "short": "Up Drive"},
 ]
 
 DEFAULT_CONFIG = {
     "content_dir": DEFAULT_CONTENT_DIR,
+    "output_dir": DEFAULT_VIDEOS_DIR,
     "api_key": "",
     "tts_model": "gemini-3.8-flash-tts",
     "custom_tts_model": "",
@@ -135,6 +141,9 @@ DEFAULT_CONFIG = {
     "mode2_limit_enabled": True,
     "mode2_max_videos": 3,
     "mode2_niche_hint": "",
+    "duration_mode": "auto",  # "auto" (10-25 phút linh hoạt theo nội dung) or "fixed"
+    "min_duration_min": DEFAULT_MIN_DURATION_MIN,
+    "max_duration_min": DEFAULT_MAX_DURATION_MIN,
     "target_duration_min": 15,
     "chunk_max_words": 720,
     "chunk_pause_sec": 0.45,
@@ -143,4 +152,8 @@ DEFAULT_CONFIG = {
     "keep_awake": True,
     "clean_temp_segments": False,
     "mirror_voice_to_content_root": False,
+    "auto_upload_drive": True,
+    "drive_folder_name": "Kila_Videos",
+    "drive_folder_id": "1ifHUzVQ70XmSHmYYSfVrrjnr44kPeY_a",
+    "drive_public_role": "writer",  # "writer" (public quản lý/sửa), "reader" (public chỉ xem), "private"
 }

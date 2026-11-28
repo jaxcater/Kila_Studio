@@ -389,7 +389,7 @@ def synthesize_full_script(
     stop_event=None,
 ) -> Tuple[float, List[str]]:
     """
-    End-to-end TTS synthesis for a ~15-minute documentary script:
+    End-to-end TTS synthesis for a flexible 10–25 minute documentary script:
     1. Cleanly extracts spoken body + inline tags
     2. Splits into safe chunks (~5 min each, under the ~10.9 min ceiling)
     3. Synthesizes each chunk (reuses cached valid chunks on checkpoint resume!)

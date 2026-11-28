@@ -27,9 +27,12 @@ from .config_store import (
     delete_account,
     delete_queue_item,
     ensure_data_dirs,
+    export_accounts_payload,
     get_account_by_id,
     get_accounts_public_payload,
     get_active_account,
+    get_video_search_roots,
+    import_accounts_payload,
     inspect_workspace,
     load_accounts_store,
     load_config,
@@ -40,9 +43,11 @@ from .config_store import (
     move_account,
     move_queue_item,
     open_native_folder_dialog,
+    pick_best_account,
     record_account_event,
     recover_stale_running_queue_items,
     reset_account_status,
+    resolve_output_dir,
     save_config,
     scan_videos_library,
     select_account,
@@ -208,15 +213,17 @@ class KiLaHandler(BaseHTTPRequestHandler):
             fname = os.path.basename(path)
             return self._send_file(os.path.join(PREVIEW_DIR, fname))
 
-        # Media inside <content_dir>/videos/<folder>/<file>
+        # Media inside active output_dir or legacy <content_dir>/videos/<folder>/<file>
         if path == "/api/library/media":
             folder = (qs.get("folder") or [""])[0]
             fname = (qs.get("file") or [""])[0]
             cfg = load_config()
-            base = os.path.abspath(os.path.join(cfg["content_dir"], "videos"))
-            target = os.path.abspath(os.path.join(base, folder, fname))
-            if not target.startswith(base + os.sep):
+            if not folder or os.path.basename(folder) != folder or not fname or os.path.basename(fname) != fname:
                 self.send_error(HTTPStatus.FORBIDDEN, "Forbidden path")
+                return
+            target = _resolve_library_file(cfg, folder, fname)
+            if not target:
+                self.send_error(HTTPStatus.NOT_FOUND, "Not found")
                 return
             return self._send_file(target)
 
@@ -224,9 +231,8 @@ class KiLaHandler(BaseHTTPRequestHandler):
             folder = (qs.get("folder") or [""])[0]
             fname = (qs.get("file") or [""])[0]
             cfg = load_config()
-            base = os.path.abspath(os.path.join(cfg["content_dir"], "videos"))
-            target = os.path.abspath(os.path.join(base, folder, fname))
-            if not target.startswith(base + os.sep) or not os.path.isfile(target):
+            target = _resolve_library_file(cfg, folder, fname)
+            if not target:
                 return self._send_json({"ok": False, "text": ""}, 404)
             with open(target, "r", encoding="utf-8", errors="replace") as f:
                 return self._send_json({"ok": True, "text": f.read()})
@@ -234,6 +240,7 @@ class KiLaHandler(BaseHTTPRequestHandler):
         # API: Initial bootstrap data
         if path == "/api/bootstrap":
             cfg = load_config()
+            out_dir = resolve_output_dir(cfg)
             return self._send_json({
                 "app": {"name": APP_NAME, "subtitle": APP_SUBTITLE},
                 "config": cfg,
@@ -248,7 +255,7 @@ class KiLaHandler(BaseHTTPRequestHandler):
                 },
                 "queue": load_queue(),
                 "ledger": load_ledger(),
-                "library": scan_videos_library(cfg["content_dir"]),
+                "library": scan_videos_library(cfg["content_dir"], out_dir),
                 "pipeline": CONTROLLER.get_snapshot(0),
                 "accounts": get_accounts_public_payload(),
             })
@@ -267,9 +274,12 @@ class KiLaHandler(BaseHTTPRequestHandler):
         if path == "/api/accounts":
             return self._send_json(get_accounts_public_payload())
 
+        if path == "/api/accounts/export":
+            return self._send_json(export_accounts_payload())
+
         if path == "/api/library":
             cfg = load_config()
-            return self._send_json({"items": scan_videos_library(cfg["content_dir"])})
+            return self._send_json({"items": scan_videos_library(cfg["content_dir"], resolve_output_dir(cfg))})
 
         if path == "/api/ledger":
             return self._send_json({"items": load_ledger()})
@@ -287,6 +297,7 @@ class KiLaHandler(BaseHTTPRequestHandler):
                 "ok": True,
                 "config": cfg,
                 "workspace": inspect_workspace(cfg["content_dir"], cfg),
+                "library": scan_videos_library(cfg["content_dir"], resolve_output_dir(cfg)),
             })
 
         if path == "/api/pick-folder":
@@ -300,7 +311,25 @@ class KiLaHandler(BaseHTTPRequestHandler):
                 "content_dir": chosen,
                 "config": cfg,
                 "workspace": inspect_workspace(chosen, cfg),
-                "library": scan_videos_library(chosen),
+                "library": scan_videos_library(chosen, resolve_output_dir(cfg)),
+            })
+
+        if path == "/api/pick-output-folder":
+            cfg = load_config()
+            chosen = open_native_folder_dialog(
+                resolve_output_dir(cfg),
+                description="Chon thu muc xuat video KI LA (mac dinh Documents\\Kila_Video)",
+            )
+            if not chosen:
+                return self._send_json({"ok": False, "cancelled": True})
+            os.makedirs(chosen, exist_ok=True)
+            cfg = save_config({"output_dir": chosen})
+            return self._send_json({
+                "ok": True,
+                "output_dir": chosen,
+                "config": cfg,
+                "workspace": inspect_workspace(cfg["content_dir"], cfg),
+                "library": scan_videos_library(cfg["content_dir"], chosen),
             })
 
         if path == "/api/test-api":
@@ -463,6 +492,32 @@ class KiLaHandler(BaseHTTPRequestHandler):
             payload = set_accounts_settings(body)
             return self._send_json({"ok": True, "accounts": payload})
 
+        if path == "/api/accounts/pick-best":
+            best, payload = pick_best_account()
+            if best is None:
+                return self._send_json(
+                    {"ok": False, "message": "Không có tài khoản nào đang sẵn sàng để chọn tự động.", "accounts": payload},
+                    status=400,
+                )
+            return self._send_json({
+                "ok": True,
+                "account": best,
+                "accounts": payload,
+                "message": f"Đã tự động chọn tài khoản khỏe nhất: {best['name']}.",
+            })
+
+        if path == "/api/accounts/import":
+            try:
+                added, payload = import_accounts_payload(body)
+                return self._send_json({
+                    "ok": True,
+                    "added_count": added,
+                    "accounts": payload,
+                    "message": f"Đã khôi phục thêm {added} tài khoản từ file JSON.",
+                })
+            except ValueError as exc:
+                return self._send_json({"ok": False, "message": str(exc)}, status=400)
+
         if path == "/api/accounts/move":
             acc_id = str(body.get("id") or "").strip()
             direction = str(body.get("direction") or "up").strip()
@@ -588,7 +643,11 @@ class KiLaHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": True})
 
         if path == "/api/open-folder":
-            target = str(body.get("path") or load_config().get("content_dir") or "")
+            cfg = load_config()
+            out_dir = resolve_output_dir(cfg)
+            target = str(body.get("path") or out_dir or cfg.get("content_dir") or "")
+            if target and out_dir and os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(out_dir)):
+                os.makedirs(target, exist_ok=True)
             if target and os.path.exists(target):
                 if os.name == "nt":
                     os.startfile(target)  # type: ignore[attr-defined]
@@ -596,6 +655,18 @@ class KiLaHandler(BaseHTTPRequestHandler):
             return self._send_json({"ok": False, "message": "Đường dẫn không tồn tại."}, 404)
 
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
+
+
+def _resolve_library_file(cfg: Dict[str, Any], folder: str, fname: str) -> Optional[str]:
+    """Resolve a library episode file safely across active output_dir and legacy <content_dir>/videos."""
+    if not folder or os.path.basename(folder) != folder or not fname or os.path.basename(fname) != fname:
+        return None
+    for root in get_video_search_roots(cfg.get("content_dir", ""), resolve_output_dir(cfg)):
+        base = os.path.abspath(root)
+        target = os.path.abspath(os.path.join(base, folder, fname))
+        if target.startswith(base + os.sep) and os.path.isfile(target):
+            return target
+    return None
 
 
 def find_free_port(preferred: int = DEFAULT_PORT) -> int:

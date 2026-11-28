@@ -1,6 +1,6 @@
 # Quy Chuẩn Tạo Caption YouTube Hợp Nhất (All-In-One — KÌ LẠ)
 
-Áp dụng **BẮT BUỘC** cho mọi file caption (`videos/<video_name>_Caption.md`) tạo ra từ nay về sau trong workspace này.
+Áp dụng **BẮT BUỘC** cho mọi file caption (`C:\Users\Jax\Documents\Kila_Video\<ten-tap>\<video_name>_Caption.md`) tạo ra từ nay về sau trong workspace này.
 
 ---
 
