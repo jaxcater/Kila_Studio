@@ -1,0 +1,16 @@
+# Video outputs & generated media (DO NOT PUSH)
+Content/videos/
+Content/generated_art/
+Content/*.wav
+Content/*.mp3
+Content/*.mp4
+
+# Studio runtime data, credentials & API keys (DO NOT PUSH)
+Studio/data/
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+*$py.class
+.DS_Store
+Thumbs.db

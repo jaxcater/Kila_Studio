@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KÌ LẠ Studio — Phòng dựng phim tài liệu 2D tự động</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- LEFT STUDIO RAIL -->
+    <aside class="sidebar">
+      <div class="brand-header">
+        <img id="brandLogo" src="/brand/watermark.png" alt="KÌ LẠ" class="brand-mark" onerror="this.style.display='none'" />
+        <div class="brand-copy">
+          <div class="brand-title">KÌ LẠ Studio</div>
+          <div class="brand-sub">Phòng dựng phim 2D</div>
+        </div>
+      </div>
+
+      <!-- Primary Navigation (Ordered by workflow frequency) -->
+      <nav class="nav-menu" aria-label="Điều hướng chính">
+        <button class="nav-item active" data-view="studio" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+          <span>Phòng sản xuất</span>
+        </button>
+        <button class="nav-item" data-view="queue" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+          <span>Hàng đợi & Chủ đề</span>
+          <span id="navQueueCount" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="library" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><polygon points="10 9 15 12 10 15 10 9"></polygon></svg>
+          <span>Kho video</span>
+          <span id="navLibCount" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="accounts" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+          <span>Tài khoản</span>
+          <span id="navAccountBadge" class="nav-badge">1</span>
+        </button>
+        <button class="nav-item" data-view="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          <span>Cấu hình AI & Giọng</span>
+        </button>
+      </nav>
+
+      <!-- Compact Workspace Picker + Collapsible Health -->
+      <section class="workspace-box">
+        <div class="box-row">
+          <span class="box-label">Thư mục nguồn</span>
+          <button id="wsBadge" class="pill pill-muted pill-btn" type="button" title="Bấm để xem chi tiết kiểm tra môi trường">Đang kiểm tra</button>
+        </div>
+        <div id="wsPathText" class="ws-path" title="">C:\Users\Jax\Downloads\Content</div>
+        <div class="ws-actions">
+          <button id="btnPickFolder" class="btn btn-subtle btn-xs" type="button">Đổi thư mục</button>
+          <button id="btnOpenWorkspace" class="btn btn-ghost btn-xs" type="button">Mở Explorer</button>
+        </div>
+        <div id="wsHealthList" class="health-grid hidden"></div>
+      </section>
+
+      <!-- Ultra-Compact Runtime Meta -->
+      <div class="sidebar-footer">
+        <div class="meta-cell">
+          <span>Tài khoản</span>
+          <strong id="activeAccountSummary">--</strong>
+        </div>
+        <div class="meta-cell">
+          <span>Ổ trống</span>
+          <strong id="diskFreeText">-- GB</strong>
+        </div>
+        <div class="meta-cell">
+          <span>Giọng TTS</span>
+          <strong id="activeVoiceSummary">--</strong>
+        </div>
+        <div class="meta-cell">
+          <span>Model TTS</span>
+          <strong id="activeModelSummary">--</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSTATION -->
+    <div class="main-area">
+      <!-- Persistent Compact Topbar -->
+      <header class="topbar">
+        <div class="transport-status">
+          <span id="statusDot" class="status-dot idle"></span>
+          <div class="status-text-group">
+            <div id="statusTitle" class="status-title">Sẵn sàng sản xuất</div>
+            <div id="statusSub" class="status-sub">Chọn chế độ bên dưới rồi bấm Bắt đầu chạy</div>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="mini-stats" aria-label="Thống kê phiên">
+            <span class="mini-stat">Xong <strong id="statCompleted">0</strong></span>
+            <span class="mini-stat">Giới hạn <strong id="statLimit">3 video</strong></span>
+            <span class="mini-stat">Lỗi <strong id="statFailed">0</strong></span>
+          </div>
+
+          <div class="transport-controls">
+            <label class="awake-toggle" title="Ngăn Windows tự ngủ khi treo máy qua đêm">
+              <input type="checkbox" id="chkKeepAwakeTop" checked />
+              <span>Chống ngủ</span>
+            </label>
+            <button id="btnStart" class="btn btn-primary btn-sm" type="button">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+              <span>Bắt đầu chạy</span>
+            </button>
+            <button id="btnPause" class="btn btn-subtle btn-sm hidden" type="button">Tạm dừng</button>
+            <button id="btnResume" class="btn btn-primary btn-sm hidden" type="button">Tiếp tục</button>
+            <button id="btnStopGraceful" class="btn btn-subtle btn-sm hidden" type="button">Dừng sau video này</button>
+            <button id="btnStopNow" class="btn btn-danger btn-sm hidden" type="button">Dừng ngay</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW 1: PRODUCTION STUDIO (Compact Command Center) -->
+      <main id="view-studio" class="view active">
+        <!-- Unified Control Deck: Mode Switcher + Account Strip + Contextual Mode Controls -->
+        <section class="panel studio-control-panel">
+          <div class="studio-deck-top">
+            <!-- Mode Segmented Switch -->
+            <div class="mode-switch-group" role="tablist" aria-label="Chế độ chạy">
+              <button id="cardMode1" class="mode-tab active" data-mode="queue" type="button">
+                <span class="mode-dot"></span>
+                <span>Chế độ 1 · Theo hàng đợi</span>
+              </button>
+              <button id="cardMode2" class="mode-tab" data-mode="auto_niche" type="button">
+                <span class="mode-dot"></span>
+                <span>Chế độ 2 · Tự săn ngách</span>
+              </button>
+            </div>
+
+            <!-- Inline Account Switcher -->
+            <div class="account-inline-bar">
+              <select id="studioAccountSelect" aria-label="Tài khoản Antigravity"></select>
+              <span id="studioAccountStatusPill" class="pill pill-ok">Sẵn sàng</span>
+              <span id="studioFailoverPill" class="pill pill-info">Dự phòng</span>
+              <button id="btnStudioLaunchLogin" class="btn btn-amber btn-xs hidden" type="button">Đăng nhập lại</button>
+              <button id="btnStudioVerifyAccount" class="btn btn-subtle btn-xs hidden" type="button">Kiểm tra</button>
+              <button class="btn btn-ghost btn-xs" data-jump="accounts" type="button">Tài khoản</button>
+            </div>
+          </div>
+
+          <div id="studioAccountHint" class="account-strip-hint hidden"></div>
+
+          <!-- Mode 1 Contextual Bar -->
+          <div id="mode1Body" class="mode-context-bar">
+            <div class="quick-topic-bar">
+              <input id="quickTopicTitle" type="text" placeholder="Thêm nhanh chủ đề vào hàng đợi (VD: Hiệu ứng Mandela, Bí ẩn hải đăng Flannan...)" />
+              <input id="quickTopicNote" type="text" class="quick-note-input" placeholder="Ghi chú góc khai thác (tuỳ chọn)" />
+              <button id="btnQuickAddTopic" class="btn btn-amber btn-sm" type="button">Thêm</button>
+            </div>
+            <div class="mode1-inline-meta">
+              <span id="mode1PendingInfo" class="panel-sub">Đang có 0 chủ đề chờ chạy</span>
+              <button class="link-btn" data-jump="queue" type="button">Quản lý hàng đợi →</button>
+            </div>
+          </div>
+
+          <!-- Mode 2 Contextual Bar -->
+          <div id="mode2Body" class="mode-context-bar hidden">
+            <div class="mode2-inline-row">
+              <div class="limit-inline-group">
+                <label class="switch-row">
+                  <input type="checkbox" id="chkMode2Limit" checked />
+                  <span class="switch-slider"></span>
+                  <span class="switch-label">Giới hạn số video</span>
+                </label>
+                <span id="limitStatePill" class="pill pill-amber">3 video</span>
+                <div id="mode2LimitControls" class="limit-controls">
+                  <div class="preset-group">
+                    <button type="button" class="preset-btn" data-limit="1">1</button>
+                    <button type="button" class="preset-btn" data-limit="2">2</button>
+                    <button type="button" class="preset-btn active" data-limit="3">3</button>
+                    <button type="button" class="preset-btn" data-limit="5">5</button>
+                    <button type="button" class="preset-btn" data-limit="10">10</button>
+                  </div>
+                  <div class="stepper">
+                    <button id="btnLimitMinus" type="button" class="stepper-btn" aria-label="Giảm">−</button>
+                    <input id="inputMode2Limit" type="number" min="1" max="500" value="3" />
+                    <button id="btnLimitPlus" type="button" class="stepper-btn" aria-label="Tăng">+</button>
+                  </div>
+                </div>
+              </div>
+              <div class="mode2-hint-wrap">
+                <input id="inputMode2Hint" type="text" placeholder="Gợi ý ngách ưu tiên (để trống = tự săn đa trụ cột KÌ LẠ)" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6-Stage Pipeline Monitor -->
+        <section class="panel pipeline-panel">
+          <div class="panel-head">
+            <div class="ep-status-line">
+              <span class="panel-label-sm">Tiến độ dây chuyền</span>
+              <span id="currentEpisodeInfo" class="ep-current-name">Chưa có tập phim nào đang chạy</span>
+            </div>
+            <div class="panel-actions">
+              <span id="ttsChunkBadge" class="pill pill-info hidden">Voice TTS: 0/0 đoạn</span>
+              <span id="cooldownBadge" class="pill pill-muted hidden">Nghỉ chuyển tập: 0s</span>
+              <button id="btnOpenCurrentEp" class="btn btn-subtle btn-xs hidden" type="button">Mở thư mục</button>
+            </div>
+          </div>
+
+          <div id="stageRail" class="stage-rail"></div>
+
+          <div id="quotaBanner" class="quota-banner hidden">
+            <div class="quota-banner-text">
+              <strong>Tạm dừng do hết Quota / Rate Limit</strong>
+              <div id="quotaBannerDetail"></div>
+            </div>
+            <div class="quota-banner-actions">
+              <button id="btnQuotaManageAccounts" class="btn btn-subtle btn-xs" type="button">Đổi tài khoản</button>
+              <button id="btnQuotaResume" class="btn btn-primary btn-xs" type="button">Tiếp tục ngay</button>
+            </div>
+          </div>
+
+          <div id="errorBanner" class="error-banner hidden"></div>
+        </section>
+
+        <!-- Flexible Live Console -->
+        <section class="panel console-panel">
+          <div class="panel-head">
+            <div class="console-head-left">
+              <h2>Nhật ký chạy trực tiếp</h2>
+              <div class="console-filter-chips">
+                <button type="button" class="chip-btn chip-xs active" data-log-filter="all">Tất cả</button>
+                <button type="button" class="chip-btn chip-xs" data-log-filter="warn">Cảnh báo & Lỗi</button>
+                <button type="button" class="chip-btn chip-xs" data-log-filter="agent">Agent</button>
+              </div>
+            </div>
+            <div class="panel-actions">
+              <label class="inline-check">
+                <input type="checkbox" id="chkAutoScroll" checked />
+                <span>Tự cuộn</span>
+              </label>
+              <button id="btnCopyLogs" class="btn btn-ghost btn-xs" type="button">Sao chép</button>
+              <button id="btnToggleConsoleSize" class="btn btn-ghost btn-xs" type="button">Mở rộng</button>
+              <button id="btnClearLogs" class="btn btn-ghost btn-xs" type="button">Xóa</button>
+            </div>
+          </div>
+          <div id="consoleOutput" class="console-output">
+            <div class="log-empty">Sẵn sàng. Kiểm tra API Key & giọng đọc ở mục Cấu hình AI & Giọng, sau đó bấm Bắt đầu chạy.</div>
+          </div>
+        </section>
+      </main>
+
+      <!-- VIEW 2: AI & VOICE SETTINGS (3 Clean Sub-Tabs) -->
+      <main id="view-settings" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Cấu hình AI, Model & Giọng đọc</h1>
+            <p>Thiết lập kết nối API, chọn giọng đọc cố định và các thông số vận hành dây chuyền.</p>
+          </div>
+          <div class="panel-actions">
+            <span id="settingsDirtyBadge" class="pill pill-amber hidden">Có thay đổi chưa lưu</span>
+            <button id="btnSaveSettings" class="btn btn-primary btn-sm" type="button">Lưu toàn bộ cấu hình</button>
+          </div>
+        </div>
+
+        <div class="subtab-bar" role="tablist">
+          <button type="button" class="subtab-btn active" data-settings-tab="api">1. Kết nối & Model</button>
+          <button type="button" class="subtab-btn" data-settings-tab="voice">2. Giọng đọc & Style</button>
+          <button type="button" class="subtab-btn" data-settings-tab="runtime">3. Treo máy & Nâng cao</button>
+        </div>
+
+        <!-- Settings Tab 1: API & Models -->
+        <div id="settingsTab-api" class="settings-tab-pane active">
+          <div class="settings-two-col">
+            <section class="panel">
+              <h2>Gemini API Key (TTS Bước 3)</h2>
+              <p class="panel-sub">Dùng để gọi trực tiếp Google Gemini TTS API, tự chia đoạn và xuất file WAV sạch.</p>
+              <div class="api-row">
+                <input id="inputApiKey" type="password" autocomplete="off" placeholder="Dán Gemini API Key lấy từ aistudio.google.com..." />
+                <button id="btnToggleKey" class="btn btn-subtle btn-sm" type="button">Hiện</button>
+                <button id="btnTestApi" class="btn btn-amber btn-sm" type="button">Kiểm tra</button>
+              </div>
+              <div id="apiTestResult" class="inline-feedback"></div>
+            </section>
+
+            <section class="panel">
+              <h2>Model & Antigravity CLI</h2>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="selectTtsModel">Model tạo giọng đọc (Google AI Studio TTS)</label>
+                  <select id="selectTtsModel"></select>
+                  <small id="ttsModelNote" class="field-hint"></small>
+                </div>
+
+                <div class="field">
+                  <label for="inputCustomTtsModel">Mã Model TTS tùy chỉnh (để trống nếu dùng ô trên)</label>
+                  <input id="inputCustomTtsModel" type="text" placeholder="VD: gemini-3.8-flash-tts" />
+                </div>
+
+                <div class="field">
+                  <label for="selectAgentModel">Model Antigravity mặc định (Chủ đề, Kịch bản, Video 2D, Thumbnail)</label>
+                  <select id="selectAgentModel"></select>
+                </div>
+
+                <div class="field">
+                  <label for="inputAgyExe">Đường dẫn Antigravity CLI (agy.exe)</label>
+                  <input id="inputAgyExe" type="text" placeholder="C:\Users\Jax\.gemini\bin\agy.exe" />
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Settings Tab 2: Voice & Style + Audition Side-by-Side -->
+        <div id="settingsTab-voice" class="settings-tab-pane hidden">
+          <div class="settings-layout">
+            <section class="panel voice-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Chọn giọng đọc cố định</h2>
+                  <div class="panel-sub">Khóa 1 giọng đồng nhất 100% cho toàn bộ video 15 phút.</div>
+                </div>
+                <span id="selectedVoiceBadge" class="pill pill-amber">Enzo</span>
+              </div>
+
+              <div class="segmented-tabs">
+                <button id="tabVoicePrebuilt" type="button" class="seg-btn active" data-vmode="prebuilt">Giọng AI Studio (2.000+)</button>
+                <button id="tabVoiceCustom" type="button" class="seg-btn" data-vmode="custom">Giọng Custom / Voice ID</button>
+              </div>
+
+              <div id="voicePrebuiltBox">
+                <div class="direct-voice-box">
+                  <label for="inputDirectVoiceName">Tên giọng đang chọn (gõ trực tiếp tên bất kỳ hoặc chọn bên dưới)</label>
+                  <input id="inputDirectVoiceName" type="text" placeholder="VD: Enzo" />
+                </div>
+                <div class="voice-filter-row">
+                  <input id="voiceSearchInput" type="text" placeholder="Lọc nhanh (Enzo, Charon, Orus...)" />
+                  <div class="gender-filters">
+                    <button type="button" class="chip-btn active" data-gender="all">Tất cả</button>
+                    <button type="button" class="chip-btn" data-gender="Nam">Nam</button>
+                    <button type="button" class="chip-btn" data-gender="Nữ">Nữ</button>
+                  </div>
+                </div>
+                <div id="voiceGrid" class="voice-grid"></div>
+              </div>
+
+              <div id="voiceCustomBox" class="hidden">
+                <div class="field">
+                  <label for="inputCustomVoiceId">Mã giọng Custom (Voice Design / Replication từ Google AI Studio)</label>
+                  <input id="inputCustomVoiceId" type="text" placeholder="VD: voices/my-kila-narrator-id" />
+                  <small class="field-hint">Nhập đúng Voice ID đã tạo trong tài khoản Gemini của bạn.</small>
+                </div>
+              </div>
+            </section>
+
+            <div class="settings-col">
+              <section class="panel">
+                <div class="field-head-row">
+                  <h2>Style Instruction</h2>
+                  <button id="btnResetStyle" class="link-btn" type="button">Khôi phục mặc định KÌ LẠ</button>
+                </div>
+                <textarea id="textareaStyle" rows="6" placeholder="Nhập mô tả chất giọng, tốc độ, cảm xúc..."></textarea>
+                <div class="textarea-meta">
+                  <span id="styleCharCount">0 ký tự</span>
+                  <span>Áp dụng cho cả kịch bản AI Studio lẫn tham số speech_metadata.</span>
+                </div>
+              </section>
+
+              <section class="panel audition-box">
+                <div class="audition-head">
+                  <h2>Nghe thử giọng</h2>
+                  <span id="auditionMeta" class="panel-sub">Dùng đúng Model + Giọng + Style Instruction đang thiết lập</span>
+                </div>
+                <textarea id="textareaTestSample" rows="3"></textarea>
+                <div class="audition-actions">
+                  <button id="btnTestVoice" class="btn btn-amber btn-sm" type="button">Tạo & nghe thử giọng</button>
+                  <span id="voiceTestStatus" class="inline-feedback-sm"></span>
+                </div>
+                <audio id="audioPreviewPlayer" controls class="audio-player hidden"></audio>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Tab 3: Runtime & Advanced -->
+        <div id="settingsTab-runtime" class="settings-tab-pane hidden">
+          <section class="panel">
+            <h2>Tùy chọn treo máy & Chia đoạn audio</h2>
+            <div class="form-grid three-col">
+              <div class="field">
+                <label for="inputTargetDuration">Thời lượng mục tiêu (phút)</label>
+                <input id="inputTargetDuration" type="number" min="3" max="30" value="15" />
+              </div>
+              <div class="field">
+                <label for="inputChunkWords">Số từ tối đa mỗi đoạn TTS</label>
+                <input id="inputChunkWords" type="number" min="250" max="1100" value="720" />
+                <small class="field-hint">An toàn dưới trần 10.9 phút/request</small>
+              </div>
+              <div class="field">
+                <label for="inputChunkPause">Khoảng nghỉ nối đoạn (giây)</label>
+                <input id="inputChunkPause" type="number" step="0.05" min="0" max="2" value="0.45" />
+              </div>
+              <div class="field">
+                <label for="inputCooldown">Nghỉ giữa 2 video (giây)</label>
+                <input id="inputCooldown" type="number" min="5" max="3600" value="90" />
+              </div>
+              <div class="field">
+                <label for="inputMinFreeGb">Ngưỡng ổ cứng tối thiểu (GB)</label>
+                <input id="inputMinFreeGb" type="number" step="1" min="2" max="200" value="10" />
+              </div>
+            </div>
+            <hr class="divider" />
+            <div class="checkbox-row-grid">
+              <label class="inline-check">
+                <input type="checkbox" id="chkKeepAwakeSettings" checked />
+                <span>Giữ Windows không tự ngủ khi đang chạy</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="chkMirrorVoice" />
+                <span>Lưu thêm bản sao file voice ra thư mục gốc Content</span>
+              </label>
+              <label class="inline-check">
+                <input type="checkbox" id="chkCleanSegments" />
+                <span>Tự xóa file tạm build/segments sau khi render xong MP4</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VIEW 3: QUEUE & LEDGER -->
+      <main id="view-queue" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Hàng đợi chủ đề & Sổ cái chống trùng</h1>
+            <p>Quản lý danh sách cho Chế độ 1 và theo dõi các tập đã xuất bản để Chế độ 2 không làm trùng.</p>
+          </div>
+          <span id="queueStatsText" class="pill pill-muted">0 chủ đề</span>
+        </div>
+
+        <div class="queue-layout">
+          <section class="panel">
+            <div class="queue-add-compact">
+              <div class="field">
+                <label for="textareaBatchTopics">Thêm nhanh chủ đề (nhập 1 hoặc dán nhiều dòng)</label>
+                <textarea id="textareaBatchTopics" rows="2" placeholder="Hiện tượng Déjà vu và lỗi đồng bộ trí nhớ&#10;Vụ mất tích 3 người gác hải đăng Flannan 1900"></textarea>
+              </div>
+              <div class="queue-add-row">
+                <input id="inputBatchNote" type="text" placeholder="Ghi chú góc tiếp cận chung (tuỳ chọn)..." />
+                <button id="btnAddBatchTopics" class="btn btn-amber btn-sm" type="button">Thêm vào hàng đợi</button>
+              </div>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="panel-head">
+              <h2>Danh sách hàng đợi</h2>
+              <div class="acc-filter-chips">
+                <button type="button" class="chip-btn chip-xs active" data-qfilt="all">Tất cả</button>
+                <button type="button" class="chip-btn chip-xs" data-qfilt="pending">Chờ chạy</button>
+                <button type="button" class="chip-btn chip-xs" data-qfilt="done">Hoàn tất</button>
+                <button type="button" class="chip-btn chip-xs" data-qfilt="failed">Lỗi</button>
+              </div>
+            </div>
+            <div id="queueList" class="queue-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Sổ cái đã sản xuất</h2>
+                <div class="panel-sub">Chế độ 2 tự động loại trừ toàn bộ danh sách này và các thư mục trong videos/</div>
+              </div>
+            </div>
+            <input id="inputLedgerSearch" type="text" class="input-sm" placeholder="Lọc nhanh theo tên chủ đề..." />
+            <div id="ledgerList" class="ledger-list"></div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VIEW 4: ANTIGRAVITY ACCOUNTS -->
+      <main id="view-accounts" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Tài khoản Antigravity & Dự phòng Quota</h1>
+            <p>Sắp xếp ưu tiên, bật/tắt, nhập hàng loạt API Key và tự động chuyển dự phòng khi chạm giới hạn.</p>
+          </div>
+          <div class="panel-actions">
+            <button id="btnVerifyAllAccounts" class="btn btn-amber btn-sm" type="button">Kiểm tra tất cả</button>
+            <button id="btnResetAllQuota" class="btn btn-subtle btn-sm" type="button">Đặt lại hết quota</button>
+            <button id="btnRefreshAccounts" class="btn btn-ghost btn-sm" type="button">Làm mới</button>
+          </div>
+        </div>
+
+        <div class="accounts-toolbar">
+          <div class="mini-stats">
+            <span class="mini-stat">Tổng <strong id="accStatTotal">1</strong></span>
+            <span class="mini-stat">Sẵn sàng <strong id="accStatReady">1</strong></span>
+            <span class="mini-stat">Đang tắt <strong id="accStatDisabled">0</strong></span>
+            <span class="mini-stat">Hết quota <strong id="accStatQuota">0</strong></span>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" id="chkAutoFailover" checked />
+            <span class="switch-slider"></span>
+            <span class="switch-label">Tự động chuyển sang tài khoản dự phòng khi hết quota</span>
+          </label>
+        </div>
+
+        <details class="help-disclosure">
+          <summary>Hướng dẫn cơ chế đa tài khoản (Gemini API Key & Google OAuth)</summary>
+          <div class="help-disclosure-body">
+            Với tài khoản <strong>Gemini API Key</strong> (<code>modelProvider: gemini</code>), toàn bộ key được lưu bền vững — chuyển qua lại hoặc bật app đều <strong>chạy ngay không cần đăng nhập lại</strong>. Với <strong>Google OAuth</strong> (<code>agy.exe</code>), máy giữ 1 phiên hiện hành; chỉ cần đăng nhập lại nếu bạn chuyển sang một tài khoản Google OAuth khác.
+          </div>
+        </details>
+
+        <div class="accounts-layout">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Danh sách ưu tiên</h2>
+                <div class="panel-sub">Dùng ↑ ↓ để xếp thứ tự dự phòng.</div>
+              </div>
+              <div class="acc-filter-chips">
+                <button type="button" class="chip-btn chip-xs active" data-afilt="all">Tất cả</button>
+                <button type="button" class="chip-btn chip-xs" data-afilt="ready">Sẵn sàng</button>
+                <button type="button" class="chip-btn chip-xs" data-afilt="gemini_api">API Key</button>
+                <button type="button" class="chip-btn chip-xs" data-afilt="oauth">OAuth</button>
+                <button type="button" class="chip-btn chip-xs" data-afilt="quota_exhausted">Hết quota</button>
+              </div>
+            </div>
+            <input id="inputAccountSearch" type="text" class="input-sm" placeholder="Tìm theo tên, email gợi nhớ, ghi chú..." />
+            <div id="accountList" class="account-list"></div>
+          </section>
+
+          <section id="accountFormPanel" class="panel">
+            <div class="segmented-tabs">
+              <button id="tabAccFormSingle" type="button" class="seg-btn active" data-acc-form-tab="single">Thêm / Sửa 1 tài khoản</button>
+              <button id="tabAccFormBulk" type="button" class="seg-btn" data-acc-form-tab="bulk">Nhập hàng loạt API Key</button>
+            </div>
+
+            <div id="accFormSingleBox" class="acc-form-pane">
+              <div class="panel-head">
+                <div>
+                  <h2 id="accountFormTitle">Thêm tài khoản Antigravity mới</h2>
+                  <div id="accountFormSub" class="panel-sub">Khuyên dùng Gemini API Key để chuyển đổi tức thì</div>
+                </div>
+                <button id="btnCancelEditAccount" class="btn btn-ghost btn-xs hidden" type="button">Hủy sửa</button>
+              </div>
+
+              <div id="accountTypeTabs" class="segmented-tabs">
+                <button id="tabAccApiKey" type="button" class="seg-btn active" data-atype="gemini_api">Gemini API Key</button>
+                <button id="tabAccOauth" type="button" class="seg-btn" data-atype="oauth">Google OAuth (agy.exe)</button>
+              </div>
+
+              <div class="form-grid two-col">
+                <div class="field">
+                  <label for="inputAccName">Tên gợi nhớ</label>
+                  <input id="inputAccName" type="text" placeholder="VD: Key Chính, Key Dự phòng 2..." />
+                </div>
+                <div class="field">
+                  <label for="inputAccEmailHint">Email / Nhận diện (tuỳ chọn)</label>
+                  <input id="inputAccEmailHint" type="text" placeholder="VD: studio@gmail.com" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="selectAccModel">Model Antigravity ưu tiên</label>
+                <select id="selectAccModel"></select>
+              </div>
+
+              <div id="accOauthOptions" class="acc-subbox hidden">
+                <label class="inline-check">
+                  <input type="checkbox" id="chkAccUseG1Credits" />
+                  <span>Tự dùng Google One AI Credits khi hết quota gói (<code>useG1Credits</code>)</span>
+                </label>
+                <label id="chkAccLaunchLoginWrap" class="inline-check">
+                  <input type="checkbox" id="chkAccLaunchLogin" checked />
+                  <span>Chọn làm tài khoản chạy & mở ngay <code>agy.exe</code> để đăng nhập mới</span>
+                </label>
+              </div>
+
+              <div id="accApiKeyOptions" class="acc-subbox">
+                <div class="field">
+                  <label for="inputAccApiKey">Gemini API Key (<code>modelProvider: gemini</code>)</label>
+                  <div class="api-row">
+                    <input id="inputAccApiKey" type="password" autocomplete="off" placeholder="Dán GEMINI_API_KEY..." />
+                    <button id="btnToggleAccKey" class="btn btn-subtle btn-sm" type="button">Hiện</button>
+                  </div>
+                  <small id="accApiKeyEditHint" class="field-hint hidden">Để trống nếu muốn giữ nguyên API Key cũ đang lưu.</small>
+                </div>
+                <label class="inline-check">
+                  <input type="checkbox" id="chkAccUseForTts" checked />
+                  <span>Dùng luôn API Key này cho Gemini TTS (Bước 3)</span>
+                </label>
+              </div>
+
+              <div class="field">
+                <label for="inputAccNote">Ghi chú thêm (tuỳ chọn)</label>
+                <input id="inputAccNote" type="text" placeholder="VD: Dùng chuyên render ban đêm..." />
+              </div>
+
+              <div class="account-form-actions">
+                <button id="btnSaveAccount" class="btn btn-primary btn-sm" type="button">Thêm tài khoản</button>
+              </div>
+            </div>
+
+            <div id="accFormBulkBox" class="acc-form-pane hidden">
+              <h2>Thêm hàng loạt Gemini API Key</h2>
+              <p class="panel-sub">Dán nhiều key cùng lúc (mỗi dòng 1 key hoặc dạng <code>Tên | API_KEY</code>). Hệ thống tự bỏ qua key trùng lặp.</p>
+              <div class="field">
+                <textarea id="textareaBulkApiKeys" rows="6" placeholder="Acc Key 1 | AIzaSy...&#10;Acc Key 2 | AIzaSy...&#10;AIzaSy..."></textarea>
+              </div>
+              <label class="inline-check">
+                <input type="checkbox" id="chkBulkUseForTts" checked />
+                <span>Dùng các key này cho cả Gemini TTS (Bước 3)</span>
+              </label>
+              <div class="account-form-actions">
+                <button id="btnBulkImportKeys" class="btn btn-amber btn-sm" type="button">Nhập hàng loạt tài khoản</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- VIEW 5: EXPORTED VIDEO LIBRARY -->
+      <main id="view-library" class="view">
+        <div class="view-header">
+          <div>
+            <h1>Kho video đã xuất</h1>
+            <p>Trọn bộ kịch bản, voice, video 1080p, thumbnail và caption theo từng tập phim.</p>
+          </div>
+          <div class="panel-actions">
+            <button id="btnRefreshLibrary" class="btn btn-subtle btn-sm" type="button">Làm mới kho</button>
+            <button id="btnOpenVideosRoot" class="btn btn-amber btn-sm" type="button">Mở thư mục videos</button>
+          </div>
+        </div>
+
+        <div class="library-toolbar">
+          <input id="inputLibrarySearch" type="text" class="input-sm" placeholder="Tìm nhanh video theo tiêu đề hoặc tên thư mục..." />
+          <div class="acc-filter-chips">
+            <button type="button" class="chip-btn chip-xs active" data-lfilt="all">Tất cả</button>
+            <button type="button" class="chip-btn chip-xs" data-lfilt="complete">Hoàn tất</button>
+            <button type="button" class="chip-btn chip-xs" data-lfilt="incomplete">Đang dở</button>
+          </div>
+        </div>
+
+        <div id="libraryGrid" class="library-grid"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- EPISODE DETAIL MODAL -->
+  <div id="episodeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle">Chi tiết tập phim</h2>
+          <div id="modalPath" class="panel-sub"></div>
+        </div>
+        <button id="btnCloseModal" class="btn btn-ghost btn-sm" type="button">Đóng (Esc)</button>
+      </div>
+      <div class="modal-body">
+        <div id="modalMediaCol" class="modal-col"></div>
+        <div id="modalInfoCol" class="modal-col"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
